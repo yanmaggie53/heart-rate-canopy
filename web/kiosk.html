@@ -10,10 +10,11 @@
 /* The visitors' chooser. Stands beside the canopy on a screen running Chrome or Edge; a visitor taps one of the patches
    of light and the canopy fades to that palette over a couple of seconds. Same look as index.html: a black field, the lights
    the only color, Gaegu for everything, lowercase, sizes close together. Each choice is a small patch of fairy lights in
-   its palette, breathing with the canopy's cue (in 4 s, out 6 s), so the screen itself invites a slow breath. */
+   its palette, breathing with the canopy's cue (in 4 s, out 6 s), so the screen itself invites a slow breath.
+   Type follows index.html exactly (its sizes are noted beside each rule), so the two pages read as one hand. */
 :root {
   --fg: #f3eee6;
-  --muted: rgba(243,238,230,0.62);
+  --muted: rgba(243,238,230,0.6);
   --faint: rgba(243,238,230,0.38);
   --glow: rgb(255 154 58 / 0.5);   /* the chosen palette's middle, set by the script */
   --font: "Gaegu", "Bradley Hand", "Comic Sans MS", cursive;
@@ -22,7 +23,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  background: #000; color: var(--fg); font-family: var(--font); font-size: 18px; line-height: 1.4;
+  background: #000; color: var(--fg); font-family: var(--font); font-size: 16px; line-height: 1.45;
   text-transform: lowercase; -webkit-font-smoothing: antialiased;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(20px, 5vh, 48px);
   min-height: 100%; height: auto;
@@ -32,9 +33,9 @@ body {
 }
 button { font: inherit; text-transform: inherit; color: inherit; }
 
-.invite { text-align: center; max-width: 34ch; text-wrap: balance; }
-.invite h1 { font-weight: 400; font-size: 26px; margin: 0 0 6px; text-shadow: 0 0 22px var(--glow), 0 0 3px var(--glow); transition: text-shadow 2s; }
-.invite p { margin: 0; color: var(--muted); font-size: 19px; text-shadow: 0 0 14px var(--glow); transition: text-shadow 2s; }
+.invite { text-align: center; max-width: 36ch; text-wrap: balance; }
+.invite h1 { font-weight: 400; font-size: 20px; margin: 0 0 6px; text-shadow: 0 0 14px var(--glow); transition: text-shadow 2s; }   /* as .top h1, with .readout's glow */
+.invite p { margin: 0; color: var(--muted); font-size: 17px; text-shadow: 0 0 14px var(--glow); transition: text-shadow 2s; }   /* as .readout .sub */
 
 .choices {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 3vw, 36px) clamp(8px, 4vw, 52px);
@@ -46,8 +47,8 @@ button { font: inherit; text-transform: inherit; color: inherit; }
   display: flex; flex-direction: column; align-items: center; gap: 2px;
 }
 .choice canvas { width: 100%; max-width: 190px; aspect-ratio: 1; display: block; }
-.choice span { font-size: 21px; color: var(--muted); transition: color 0.6s, text-shadow 0.6s; }
-.choice[aria-pressed="true"] span { color: var(--fg); text-shadow: 0 0 16px var(--glow); }
+.choice span { font-size: 16px; letter-spacing: 0.06em; color: var(--muted); transition: color 0.6s, text-shadow 0.6s; }   /* as .readout .label */
+.choice[aria-pressed="true"] span { color: var(--fg); text-shadow: 0 0 14px var(--glow); }
 .choice:focus { outline: none; }
 .choice:focus-visible span { outline: 1.5px dashed var(--faint); outline-offset: 4px; border-radius: 6px; }
 
@@ -68,7 +69,7 @@ button { font: inherit; text-transform: inherit; color: inherit; }
 
 <div class="invite" aria-live="polite">
   <h1 id="title">choose a light to rest in</h1>
-  <p id="line">the canopy will change to the one you pick. your heart sets how brightly it glows.</p>
+  <p id="line">the canopy will change to the one you pick.</p>
 </div>
 
 <div class="choices" id="choices" role="group" aria-label="palettes"></div>
@@ -165,7 +166,7 @@ button { font: inherit; text-transform: inherit; color: inherit; }
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
       $('title').textContent = 'choose a light to rest in';
-      $('line').textContent = 'the canopy will change to the one you pick. your heart sets how brightly it glows.';
+      $('line').textContent = 'the canopy will change to the one you pick.';
     }, IDLE_MS);
     send();
   }
