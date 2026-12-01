@@ -46,7 +46,7 @@ constexpr int    SUPPLY_MA    = 6700;  // FastLED's current limit in mA; it dims
                                        // real lights draw up to ~60 mA, so set this to about two thirds
                                        // of the adapter's rating. 200 lights at full white would be ~12 A.
                                        // The adapter is an Adafruit 658, 5 V 10 A (confirmed 2026-12-01).
-constexpr int    BRIGHTNESS   = 128;   // 0..255. Half until the far end of the string is checked when bright.
+constexpr int    BRIGHTNESS   = 255;   // 0..255. Full since 2026-12-01: the hung string looked right at full with the 10 A adapter.
 
 CRGB leds[NUM_LEDS];
 float paletteOffset[NUM_LEDS];   // how far ahead of or behind the others each light sits on the gradient (-1..1)

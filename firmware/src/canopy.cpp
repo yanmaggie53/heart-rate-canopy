@@ -74,8 +74,8 @@ constexpr int    SUPPLY_VOLTS = 5;
 constexpr int    SUPPLY_MA    = 6700;  // FastLED's current limit in mA: about two thirds of the adapter's
                                        // rating (FastLED counts ~43 mA per white light, real ones draw ~60).
                                        // The adapter is an Adafruit 658, 5 V 10 A (confirmed 2026-12-01).
-constexpr int    BRIGHTNESS   = 128;   // 0..255 overall cap. Half until the far end of the thin fairy wire is
-                                       // checked for colour shift at the brightest setting (was 80).
+constexpr int    BRIGHTNESS   = 255;   // 0..255 overall cap. Full since 2026-12-01 (the hung string looked right at full with
+                                       // the 10 A adapter; it was 80, then 128 earlier that day).
 constexpr int    SEAT_PIN     = -1;    // GPIO of a seat switch in the cushion, wired to GND (5 is free, next to 4).
                                        // -1 = none fitted. Never 35-37, 19-20 (USB), 47-48, or 0, 3, 45, 46.
 

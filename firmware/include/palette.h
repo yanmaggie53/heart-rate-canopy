@@ -22,7 +22,7 @@ struct Palette {
 };
 
 constexpr Palette PALETTES[] = {
-  { "hearth", 4, { 0xFF3D0D, 0xFF7A1F, 0xFFB347, 0xFFDDB0 } },   // ember, amber, honey, warm white
+  { "hearth", 4, { 0xFF3D0D, 0xFF7A1F, 0xFF9A3A, 0xFFAC55 } },   // ember, amber, orange, light orange (honey FFB347 and whites FFDDB0, FFCB8A, FFBE70 read cool on the string, 2026-12-01)
   { "coral",  4, { 0xE8344A, 0xFF6B5A, 0xFFA07A, 0xFFD6B8 } },   // deep coral, coral, salmon, peach white
   { "candle", 4, { 0xFF8A2A, 0xFFB061, 0xFFD29A, 0xFFE9CF } },   // amber to candle white: a narrower range
 };
