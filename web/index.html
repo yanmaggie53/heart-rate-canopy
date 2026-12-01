@@ -397,9 +397,9 @@ select { background: rgba(255,255,255,0.06); color: var(--fg); border: 1px solid
     const i = inhaleS(), e = exhaleS(); s = ((s % (i + e)) + i + e) % (i + e);
     return s < i ? 0.5 - 0.5 * Math.cos(Math.PI * s / i) : 0.5 + 0.5 * Math.cos(Math.PI * (s - i) / e);
   }
-  const swellFor = breath => 0.5 + 0.4 * breath;
+  const swellFor = breath => 0.7 + 0.3 * breath;
   // The twinkle, as twinkleFor in palette.h: shallower as the canopy calms, so a calm canopy is still apart from the breath.
-  const twinkleFor = (wave, depth) => 1 - (0.15 + 0.35 * depth) * (0.5 - 0.5 * wave);
+  const twinkleFor = (wave, depth) => 1 - (0.08 + 0.17 * depth) * (0.5 - 0.5 * wave);
   function resize() {
     canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
     ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);

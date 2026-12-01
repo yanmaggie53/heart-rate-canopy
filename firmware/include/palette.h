@@ -91,10 +91,10 @@ inline float breathAt(float s) {
   return s < INHALE_S ? 0.5f - 0.5f * cosf(pi * s / INHALE_S) : 0.5f + 0.5f * cosf(pi * (s - INHALE_S) / EXHALE_S);
 }
 
-// Brightness factor for the breath: 0.5 with the breath out, 0.9 with it in. The same depth at every level, so the cue
-// stays easy to follow even at the calm end.
-inline float swellFor(float breath) { return 0.5f + 0.4f * breath; }
+// Brightness factor for the breath: 0.7 with the breath out, 1.0 with it in (it was 0.5 and 0.9 until 2026-12-01, when the
+// author wanted the peak at full). The same depth at every level, so the cue stays easy to follow even at the calm end.
+inline float swellFor(float breath) { return 0.7f + 0.3f * breath; }
 
 // A light's slow twinkle: wave (-1..1) is that light's own slow sine; depth is 0 at the dimmest, calmest end and 1 at full
 // brightness. The twinkle gets shallower as the canopy calms, so a calm canopy is a still one apart from the breath.
-inline float twinkleFor(float wave, float depth) { return 1 - (0.15f + 0.35f * depth) * (0.5f - 0.5f * wave); }
+inline float twinkleFor(float wave, float depth) { return 1 - (0.08f + 0.17f * depth) * (0.5f - 0.5f * wave); }   // dip 8..25% (was 15..50% until 2026-12-01)
