@@ -41,12 +41,12 @@ constexpr EOrder COLOR_ORDER  = BGR;   // checked on the canopy string 2026-11-2
                                        // GRB) and pure blue (showed red). The 2026-11-10 note of GRB was a misread:
                                        // with GRB the stage below shows green, blue, red, which also looks like a cycle.
 constexpr int    SUPPLY_VOLTS = 5;
-constexpr int    SUPPLY_MA    = 1000;  // FastLED's current limit in mA; it dims the whole string to stay
+constexpr int    SUPPLY_MA    = 6700;  // FastLED's current limit in mA; it dims the whole string to stay
                                        // under it. FastLED estimates ~43 mA per light at full white but
                                        // real lights draw up to ~60 mA, so set this to about two thirds
                                        // of the adapter's rating. 200 lights at full white would be ~12 A.
-                                       // 1000 is a safe placeholder until the adapter's rating is known.
-constexpr int    BRIGHTNESS   = 80;    // 0..255. Low until the wiring is proven.
+                                       // The adapter is an Adafruit 658, 5 V 10 A (confirmed 2026-12-01).
+constexpr int    BRIGHTNESS   = 128;   // 0..255. Half until the far end of the string is checked when bright.
 
 CRGB leds[NUM_LEDS];
 float paletteOffset[NUM_LEDS];   // how far ahead of or behind the others each light sits on the gradient (-1..1)

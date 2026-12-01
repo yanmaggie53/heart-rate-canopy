@@ -71,10 +71,11 @@ constexpr int    NUM_LEDS     = 200;   // lights on the string
 constexpr EOrder COLOR_ORDER  = BGR;   // checked on the canopy string 2026-11-20: with GRB, red showed green and
                                        // blue showed red (so cyan showed pink). Not GRB as noted on 2026-11-10.
 constexpr int    SUPPLY_VOLTS = 5;
-constexpr int    SUPPLY_MA    = 1000;  // FastLED's current limit in mA. Set to about two thirds of the adapter's
+constexpr int    SUPPLY_MA    = 6700;  // FastLED's current limit in mA: about two thirds of the adapter's
                                        // rating (FastLED counts ~43 mA per white light, real ones draw ~60).
-                                       // 1000 is a safe placeholder until the adapter's rating is known.
-constexpr int    BRIGHTNESS   = 80;    // 0..255 overall cap. Low until the wiring is proven.
+                                       // The adapter is an Adafruit 658, 5 V 10 A (confirmed 2026-12-01).
+constexpr int    BRIGHTNESS   = 128;   // 0..255 overall cap. Half until the far end of the thin fairy wire is
+                                       // checked for colour shift at the brightest setting (was 80).
 constexpr int    SEAT_PIN     = -1;    // GPIO of a seat switch in the cushion, wired to GND (5 is free, next to 4).
                                        // -1 = none fitted. Never 35-37, 19-20 (USB), 47-48, or 0, 3, 45, 46.
 
