@@ -1,6 +1,6 @@
 // The canopy's colors: a warm gradient that the sitter's calm moves along (decided 2026-11-20).
 //
-// Position 0 is the calmest end (deep ember), 1 the most stirred (pale warm white). Every stop is warm, so the
+// Position 0 is the calmest end (deep ember in hearth, the default), 1 the most stirred (light orange). In hearth every stop is warm, so the
 // canopy already feels calm when someone sits down; as their heart slows below where they started, the lights
 // move toward the ember end while they dim, like a fire burning down. The position comes from the same t that
 // sets brightness (levelT in include/mapping.h, eased like the brightness), so color and brightness move
@@ -8,8 +8,9 @@
 // Each light sits a little ahead of or behind the others along the gradient (SPREAD), so the canopy shows a few
 // neighboring warm tones at once rather than one flat color.
 //
-// Must match PALETTES in web/index.html, where they can be compared. The canopy sketch can also switch palettes
-// on the string: type a palette's name into the serial monitor.
+// Must match PALETTES in web/palettes.js, which both web pages use. The canopy sketch switches palettes on the
+// string when a palette's name is typed into the serial monitor or written to its palette characteristic over
+// Bluetooth (by web/kiosk.html, the visitors' chooser, or the Tuning menu in web/index.html).
 
 #pragma once
 #include <FastLED.h>
@@ -25,6 +26,12 @@ constexpr Palette PALETTES[] = {
   { "hearth", 4, { 0xFF3D0D, 0xFF7A1F, 0xFF9A3A, 0xFFAC55 } },   // ember, amber, orange, light orange (honey FFB347 and whites FFDDB0, FFCB8A, FFBE70 read cool on the string, 2026-12-01)
   { "coral",  4, { 0xE8344A, 0xFF6B5A, 0xFFA07A, 0xFFD6B8 } },   // deep coral, coral, salmon, peach white
   { "candle", 4, { 0xFF8A2A, 0xFFB061, 0xFFD29A, 0xFFE9CF } },   // amber to candle white: a narrower range
+  // Added 2026-12-01 for the palette chooser (web/kiosk.html), where a visitor picks one before sitting down. Every
+  // one still dims with the heart; the gradients also move toward their deep end as it slows.
+  { "honey",  1, { 0xFF9A3A } },                                   // one color: the hearth's orange, where a sitter starts
+  { "tide",   4, { 0x123E6B, 0x1F6F8B, 0x3FA7A3, 0x8FD3C4 } },   // deep sea blue, sea, teal, sea glass
+  { "dusk",   4, { 0x3B1F6B, 0x6A3FA0, 0xA77BCA, 0xD9B8E6 } },   // indigo, violet, lavender, lilac
+  { "moss",   4, { 0x1E4D2B, 0x3F7D3A, 0x8DB86B, 0xC8E0A4 } },   // forest, moss, sage, pale green
 };
 constexpr int NUM_PALETTES = sizeof PALETTES / sizeof PALETTES[0];
 

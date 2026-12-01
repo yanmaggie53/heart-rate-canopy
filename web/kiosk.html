@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Canopy: choose a light</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu&display=swap">
+<style>
+/* The visitors' chooser. Stands beside the canopy on a screen running Chrome or Edge; a visitor taps one of the patches
+   of light and the canopy fades to that palette over a couple of seconds. Same look as index.html: a black field, the lights
+   the only color, Gaegu for everything, lowercase, sizes close together. Each choice is a small patch of fairy lights in
+   its palette, breathing with the canopy's cue (in 4 s, out 6 s), so the screen itself invites a slow breath. */
+:root {
+  --fg: #f3eee6;
+  --muted: rgba(243,238,230,0.62);
+  --faint: rgba(243,238,230,0.38);
+  --glow: rgb(255 154 58 / 0.5);   /* the chosen palette's middle, set by the script */
+  --font: "Gaegu", "Bradley Hand", "Comic Sans MS", cursive;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: #000; color: var(--fg); font-family: var(--font); font-size: 18px; line-height: 1.4;
+  text-transform: lowercase; -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(20px, 5vh, 48px);
+  min-height: 100%; height: auto;
+  padding: clamp(20px, 5vh, 56px) 20px clamp(16px, 3vh, 32px);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  overflow-x: hidden;
+}
+button { font: inherit; text-transform: inherit; color: inherit; }
+
+.invite { text-align: center; max-width: 34ch; text-wrap: balance; }
+.invite h1 { font-weight: 400; font-size: 26px; margin: 0 0 6px; text-shadow: 0 0 22px var(--glow), 0 0 3px var(--glow); transition: text-shadow 2s; }
+.invite p { margin: 0; color: var(--muted); font-size: 19px; text-shadow: 0 0 14px var(--glow); transition: text-shadow 2s; }
+
+.choices {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 3vw, 36px) clamp(8px, 4vw, 52px);
+  width: min(760px, 100%);
+}
+@media (max-width: 520px), (orientation: portrait) and (max-width: 700px) { .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.choice {
+  background: none; border: 0; padding: 0 0 4px; cursor: pointer; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.choice canvas { width: 100%; max-width: 190px; aspect-ratio: 1; display: block; }
+.choice span { font-size: 21px; color: var(--muted); transition: color 0.6s, text-shadow 0.6s; }
+.choice[aria-pressed="true"] span { color: var(--fg); text-shadow: 0 0 16px var(--glow); }
+.choice:focus { outline: none; }
+.choice:focus-visible span { outline: 1.5px dashed var(--faint); outline-offset: 4px; border-radius: 6px; }
+
+.status {
+  margin-bottom: env(safe-area-inset-bottom, 0px);
+  display: flex; justify-content: center; align-items: center; gap: 10px;
+  font-size: 15px; color: var(--faint);
+}
+.status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.status.ok::before { background: #7fd7a8; box-shadow: 0 0 8px #7fd7a8; }
+.status.bad::before { background: #f08a7c; }
+.status button { background: none; border: 0; padding: 4px 2px; cursor: pointer; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.status button:focus-visible { outline: 1.5px dashed var(--faint); outline-offset: 2px; }
+.status button[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="invite" aria-live="polite">
+  <h1 id="title">choose a light to rest in</h1>
+  <p id="line">the canopy will change to the one you pick. your heart sets how brightly it glows.</p>
+</div>
+
+<div class="choices" id="choices" role="group" aria-label="palettes"></div>
+
+<div class="status" id="statusRow">
+  <span id="status">not connected to the canopy</span>
+  <button id="connect" type="button">connect</button>
+</div>
+
+<script src="palettes.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const IDLE_MS = 90000;                  // after this long untouched, the words go back to the invitation (the light stays)
+  const INHALE_S = 4, EXHALE_S = 6;       // the canopy's breathing cue (palette.h), so the screen breathes with it
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- colors ----------
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const STOPS = Object.fromEntries(Object.entries(PALETTES).map(([n, h]) => [n, h.map(rgb)]));
+  function paletteColor(name, pos) {
+    const s = STOPS[name];
+    if (s.length === 1) return s[0];
+    const x = Math.max(0, Math.min(1, pos)) * (s.length - 1), i = Math.min(Math.floor(x), s.length - 2), f = x - i;
+    return s[i].map((c, k) => Math.round(c + (s[i + 1][k] - c) * f));
+  }
+  const css = (c, a = 1) => `rgb(${c.join(' ')} / ${a})`;
+  const breathAt = s => { s %= INHALE_S + EXHALE_S; return s < INHALE_S ? 0.5 - 0.5 * Math.cos(Math.PI * s / INHALE_S) : 0.5 + 0.5 * Math.cos(Math.PI * (s - INHALE_S) / EXHALE_S); };
+
+  // ---------- the patches of light ----------
+  // Each patch is a loose cluster of fairy lights covering its palette from the deep end to the light one, in a fixed
+  // scatter (the same every load), so a visitor sees the whole range a palette can show.
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const DOTS = Array.from({ length: 26 }, (_, i) => {
+    const a = i * 2.39996 + rand() * 0.9, r = 0.84 * Math.sqrt((i + 0.6) / 26.6) + (rand() - 0.5) * 0.1;
+    return { x: 0.5 + 0.5 * r * Math.cos(a), y: 0.5 + 0.5 * r * Math.sin(a), pos: rand(), ph: rand() * 6.28, sp: 0.5 + rand() * 0.7 };
+  });
+
+  let chosen = null;                       // the palette on the canopy (or picked and waiting to be sent)
+  const patches = KIOSK_PALETTES.filter(n => n in PALETTES).map(name => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'choice'; b.setAttribute('aria-pressed', 'false');
+    const c = document.createElement('canvas');
+    const label = document.createElement('span'); label.textContent = name;
+    b.append(c, label);
+    b.onclick = () => choose(name);
+    $('choices').appendChild(b);
+    return { name, button: b, canvas: c, ctx: c.getContext('2d'), shown: 0.55 };
+  });
+
+  function sizeCanvases() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    for (const p of patches) { const w = p.canvas.clientWidth; p.canvas.width = p.canvas.height = Math.round(w * dpr); p.scale = w * dpr; }
+  }
+  window.addEventListener('resize', sizeCanvases);
+
+  function draw(now) {
+    const breath = reduceMotion ? 0.7 : breathAt(now / 1000);
+    const swell = 0.7 + 0.3 * breath;      // swellFor in palette.h
+    for (const p of patches) {
+      const target = chosen === null ? 0.75 : p.name === chosen ? 1 : 0.4;
+      p.shown += (target - p.shown) * 0.06;  // eases over about a second, like the canopy's own fade
+      const { ctx, scale: W } = p;
+      if (!W) continue;
+      ctx.clearRect(0, 0, W, W);
+      ctx.globalCompositeOperation = 'lighter';
+      for (const d of DOTS) {
+        const tw = reduceMotion ? 1 : 1 - 0.18 * (0.5 - 0.5 * Math.sin(now / 1000 * d.sp + d.ph));
+        const a = Math.min(1, p.shown * swell * tw);
+        const col = paletteColor(p.name, d.pos), x = d.x * W, y = d.y * W, R = W * 0.13;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+        g.addColorStop(0, css(col, 0.55 * a)); g.addColorStop(0.35, css(col, 0.18 * a)); g.addColorStop(1, css(col, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = css(col.map(v => Math.round(v + (255 - v) * 0.4)), Math.pow(a, 1 / 2.2));
+        ctx.beginPath(); ctx.arc(x, y, W * 0.013, 0, 6.2832); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    requestAnimationFrame(draw);
+  }
+
+  // ---------- choosing ----------
+  let idleTimer = null;
+  function showChosen(name) {
+    chosen = name;
+    for (const p of patches) p.button.setAttribute('aria-pressed', String(p.name === name));
+    document.documentElement.style.setProperty('--glow', css(paletteColor(name, 0.6), 0.5));
+  }
+  function choose(name) {
+    showChosen(name);
+    $('title').textContent = `the canopy is turning ${name}`;
+    $('line').textContent = 'sit down, slip the band onto your forearm, and breathe with the lights: in as they swell, out as they fade.';
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      $('title').textContent = 'choose a light to rest in';
+      $('line').textContent = 'the canopy will change to the one you pick. your heart sets how brightly it glows.';
+    }, IDLE_MS);
+    send();
+  }
+
+  // ---------- bluetooth: the board's palette characteristic (canopy.cpp) ----------
+  // Pick "Canopy" once with connect; after that the page reconnects by itself whenever the link drops. A choice made while
+  // the link is down is sent as soon as it is back.
+  let device = null, chr = null, sending = false, sent = null, retry = null;
+  const setStatus = (text, cls = '') => { $('status').textContent = text; $('statusRow').className = 'status ' + cls; };
+
+  async function send() {
+    if (!chr || sending || chosen === null || chosen === sent) return;
+    sending = true;
+    const name = chosen;
+    try { await chr.writeValueWithResponse(new TextEncoder().encode(name)); sent = name; }
+    catch (e) { console.warn('palette write:', e.message); }
+    sending = false;
+    if (chosen !== sent && chr) send();      // another tap came in while that one was on its way
+  }
+
+  async function attach(d) {
+    clearTimeout(retry);
+    setStatus('connecting to the canopy…');
+    try {
+      const server = await d.gatt.connect();
+      const c = await (await server.getPrimaryService(CANOPY_SERVICE)).getCharacteristic(PALETTE_CHAR);
+      c.oncharacteristicvaluechanged = e => {   // the board says which palette is on the string (also after a serial change)
+        const n = new TextDecoder().decode(e.target.value);
+        if (n in PALETTES) { sent = n; if (!sending && n !== chosen) showChosen(n); }
+      };
+      await c.startNotifications();
+      chr = c;
+      $('connect').hidden = true;
+      setStatus('connected to the canopy', 'ok');
+      if (chosen === null) { const n = new TextDecoder().decode(await c.readValue()); if (n in PALETTES) { showChosen(n); sent = n; } }
+      else { sent = null; send(); }          // a choice made while disconnected
+    } catch (e) {
+      chr = null;
+      console.warn('canopy:', e.name, e.message);
+      // Chrome on macOS forgets a device ~3 min after it last saw it advertise; only a new pick brings it back.
+      if (/no longer in range/i.test(e.message)) { forget('lost the canopy. check the board is on, then connect'); return; }
+      if (e.name === 'NotFoundError' && /service|characteristic/i.test(e.message)) { forget('this board has no palette control yet: upload the latest canopy sketch'); return; }
+      setStatus('trying to reach the canopy…', 'bad');
+      retry = setTimeout(() => device === d && attach(d), 3000);
+    }
+  }
+  function forget(msg) {
+    clearTimeout(retry); chr = null; device = null;
+    $('connect').hidden = false;
+    setStatus(msg, 'bad');
+  }
+  function use(d) {
+    if (device && device !== d) try { device.gatt.disconnect(); } catch (e) {}
+    device = d;
+    d.ongattserverdisconnected = () => {
+      if (device !== d) return;
+      chr = null; setStatus('the canopy dropped, reconnecting…', 'bad');
+      clearTimeout(retry); retry = setTimeout(() => device === d && attach(d), 1000);
+    };
+    attach(d);
+  }
+
+  $('connect').onclick = async () => {
+    if (!window.isSecureContext) return setStatus('bluetooth needs this page opened from https or localhost', 'bad');
+    if (!navigator.bluetooth) return setStatus('this browser has no bluetooth. open the page in chrome or edge', 'bad');
+    try {
+      use(await navigator.bluetooth.requestDevice({ filters: [{ name: 'Canopy' }], optionalServices: [CANOPY_SERVICE] }));
+    } catch (e) {
+      if (/cancel/i.test(e.message)) setStatus('no canopy chosen. is the board powered?', 'bad');
+      else setStatus('bluetooth: ' + e.message, 'bad');
+    }
+  };
+
+  // After a reload, Chrome may still allow the canopy picked before (getDevices; not on every setup). Try it quietly.
+  async function reconnectRemembered() {
+    if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
+    try {
+      const d = (await navigator.bluetooth.getDevices()).find(x => /^canopy/i.test(x.name || ''));
+      if (d) use(d);
+    } catch (e) {}
+  }
+
+  if (!window.isSecureContext || !navigator.bluetooth) setStatus('needs chrome or edge with bluetooth to reach the canopy', 'bad');
+  sizeCanvases();
+  requestAnimationFrame(draw);
+  reconnectRemembered();
+})();
+</script>
+</body>
+</html>

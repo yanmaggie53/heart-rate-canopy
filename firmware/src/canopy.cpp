@@ -31,6 +31,13 @@
 // the page starts afresh and shows its waiting look too. Turn it off with RELAY_TO_WEB = false: while on, anyone nearby with a Bluetooth app can read
 // the sitter's heart rate, the same as they could read the armband itself.
 //
+// Palette chooser: the relay also offers a palette characteristic (CANOPY_SERVICE / PALETTE_CHAR, below). Writing a
+// palette's name to it (web/kiosk.html, the visitors' chooser, or Tuning in web/index.html) switches the string to that
+// palette, fading over about two seconds; reading it gives the palette on the string, and subscribers hear every change,
+// including one typed into the serial monitor. The choice stays until the next one (a restart goes back to
+// CANOPY_PALETTE), and the heart rate keeps setting the brightness and the place along the palette whatever is chosen.
+// Up to MAX_PAGES web pages can be connected at once (the kiosk and the bench page), on top of the armband.
+//
 // Who is sitting there: the HW807 can't tell when it's off the arm. Taken off and left switched on, it keeps
 // sending made-up readings for about a minute, then goes quiet. So:
 //   - Without a seat sensor (SEAT_PIN = -1), a reading counts as missing after a few of the sensor's usual
@@ -99,15 +106,21 @@ constexpr unsigned long LEAVE_MS = 4000;   // released this long = they got up (
 constexpr bool RELAY_TO_WEB  = true;      // false = the board keeps the heart rate to itself (see the top)
 const char*    RELAY_NAME    = "Canopy";  // what the web page's Bluetooth list shows
 constexpr unsigned long IDLE_RELAY_MS = 2000;  // while nobody is there, say so this often
+constexpr int  MAX_PAGES     = 2;         // web pages connected at once (kiosk + bench page); NimBLE allows 3 links in all,
+                                          // and the armband takes one
 
 // ---------- look ----------
 constexpr int   FRAME_MS      = 33;    // ~30 frames a second
 constexpr float WAIT_LEVEL    = 0.25;  // the waiting look's brightness (the calmest sitter gets DIM_FLOOR, in mapping.h)
+constexpr float PALETTE_EASE_S = 0.6;  // a newly chosen palette fades in with this time constant (about 2 s to settle)
 
 static const NimBLEUUID HR_SERVICE((uint16_t)0x180D);
 static const NimBLEUUID HR_MEASUREMENT((uint16_t)0x2A37);
 static const NimBLEUUID BATTERY_SERVICE((uint16_t)0x180F);
 static const NimBLEUUID BATTERY_LEVEL((uint16_t)0x2A19);
+// The palette characteristic: must match CANOPY_SERVICE and PALETTE_CHAR in web/palettes.js.
+static const NimBLEUUID CANOPY_SERVICE("fcaef050-fc21-44fa-af96-7b66f4b60a81");
+static const NimBLEUUID PALETTE_CHAR("7d45c537-e8d1-4269-b09c-978773ff31fb");
 
 CRGB    leds[NUM_LEDS];
 int8_t  paletteOffset[NUM_LEDS];  // how far ahead of or behind the others each light sits on the gradient
@@ -150,6 +163,9 @@ volatile bool firstReading = true;        // first notification since connecting
 volatile int  contactState = -1;          // -1 unknown/not reported, 0 off the skin, 1 on the skin
 NimBLEServer*         server = nullptr;   // the relay (RELAY_TO_WEB)
 NimBLECharacteristic* relayChr = nullptr;
+NimBLECharacteristic* paletteChr = nullptr;   // the palette chooser's characteristic
+volatile int          pendingPalette = -1;    // set by a write on the NimBLE task, applied by loop(): -1 none,
+                                              // -2 a name that isn't a palette, else the palette's index
 
 // ----- who is there -----
 bool hasSeat() { return SEAT_PIN >= 0 || seatSim >= 0; }
@@ -212,12 +228,26 @@ class ServerCallbacks : public NimBLEServerCallbacks {
   }
 } serverCallbacks;
 
+// A web page wrote a palette's name. Only noted here (NimBLE task); loop() applies it.
+class PaletteCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic* chr, NimBLEConnInfo&) override {
+    const std::string name = chr->getValue();
+    const int index = findPalette(name.c_str());
+    pendingPalette = index >= 0 ? index : -2;
+  }
+} paletteCallbacks;
+
 void startRelay() {
   server = NimBLEDevice::createServer();
   server->setCallbacks(&serverCallbacks, false);
   server->advertiseOnDisconnect(true);
   NimBLEService* svc = server->createService(HR_SERVICE);
   relayChr = svc->createCharacteristic(HR_MEASUREMENT, NIMBLE_PROPERTY::NOTIFY);
+  NimBLEService* canopySvc = server->createService(CANOPY_SERVICE);   // not advertised: the pages ask for it by UUID
+  paletteChr = canopySvc->createCharacteristic(PALETTE_CHAR,
+                                               NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::NOTIFY);
+  paletteChr->setValue(PALETTES[paletteIndex].name);
+  paletteChr->setCallbacks(&paletteCallbacks);
   server->start();
   NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
   adv->setName(RELAY_NAME);             // in the advertisement itself, so the web page's list shows the name
@@ -226,6 +256,16 @@ void startRelay() {
   adv->setMaxInterval(800);             // and it leaves the radio to the armband's link (the default is every 30-60 ms)
   if (adv->start()) Serial.printf("relaying to the web page as \"%s\"\n", RELAY_NAME);
   else Serial.println("could not start the relay to the web page");
+}
+
+// NimBLE stops advertising when a page connects. Start it again while there's room for another page, so the bench
+// page can still find the board while the kiosk is connected. (After a disconnect NimBLE restarts it on its own.)
+void keepAdvertising() {
+  static unsigned long lastTry = 0;
+  if (!server || millis() - lastTry < 1000) return;
+  lastTry = millis();
+  NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
+  if (server->getConnectedCount() < MAX_PAGES && !adv->isAdvertising()) adv->start();
 }
 
 // ----- one reading in (loop() only) -----
@@ -380,7 +420,7 @@ void connectToFound() {
 // ----- commands from the serial monitor -----
 void printStatus(unsigned long now) {
   Serial.printf("armband: %s\n", bleState == BleState::Connected ? deviceName : "not connected, looking for one");
-  Serial.printf("web pages connected: %d\n", server ? (int)server->getConnectedCount() : 0);
+  Serial.printf("web pages connected: %d (up to %d)\n", server ? (int)server->getConnectedCount() : 0, MAX_PAGES);
   if (seatSim >= 0) Serial.printf("seat: pretend (sit/leave), %s\n", seatTaken ? "someone there" : "empty");
   else if (SEAT_PIN >= 0) Serial.printf("seat: switch on GPIO %d, %s\n", SEAT_PIN, seatTaken ? "someone there" : "empty");
   else Serial.println("seat: none fitted, presence comes from the readings alone");
@@ -394,9 +434,20 @@ void printStatus(unsigned long now) {
 }
 
 // ----- palette -----
-void usePalette(int index) {
+void printPaletteNames();
+void usePalette(int index) {   // loop() only; drawFrame fades to it
   paletteIndex = index;
   Serial.printf("palette: %s\n", PALETTES[index].name);
+  if (paletteChr) { paletteChr->setValue(PALETTES[index].name); paletteChr->notify(); }   // every page shows the change
+}
+// A palette written over Bluetooth (see PaletteCallbacks).
+void applyPendingPalette() {
+  const int pending = pendingPalette;
+  if (pending == -1) return;
+  pendingPalette = -1;
+  if (pending >= 0) { Serial.print("chosen on a web page: "); usePalette(pending); return; }
+  Serial.print("a web page wrote a name that isn't a palette; these are:"); printPaletteNames();
+  if (paletteChr) paletteChr->setValue(PALETTES[paletteIndex].name);   // put the real one back for readers
 }
 void printPaletteNames() {
   for (int i = 0; i < NUM_PALETTES; i++) Serial.printf(" %s", PALETTES[i].name);
@@ -473,17 +524,25 @@ void drawFrame(unsigned long now) {
   const float swell = swellFor(breathAt(breathS));                           // in for 4 s, out for 6 s
   const Palette& pal = PALETTES[paletteIndex];
   const float cap = BRIGHTNESS / 255.0f;   // the overall cap, applied here so each light is rounded only once
-  static CRGB  color[NUM_LEDS];            // this frame's color and brightness (before the breath) for each light
-  static float base[NUM_LEDS];
+  // Each light's color eases toward where its palette puts it, so a newly chosen palette fades in over about two
+  // seconds (PALETTE_EASE_S) instead of jumping, and a second choice mid-fade carries on smoothly from there.
+  static float color[NUM_LEDS][3];         // this frame's color for each light (full brightness, LED values)
+  static float base[NUM_LEDS];             // and its brightness before the breath
+  static bool  colorReady = false;
+  const float  colorEase = colorReady ? 1 - expf(-fminf(dtS, 0.25f) / PALETTE_EASE_S) : 1;
+  colorReady = true;
   for (int i = 0; i < NUM_LEDS; i++) {
     const float wave = sinf(sec * (0.6f + twinkleSpeed[i] / 255.0f * 0.8f) + twinklePhase[i] / 255.0f * 2 * PI);
-    base[i]  = twinkleFor(wave, depth) * shownLevel * cap;
-    color[i] = ledColor(pal, lightPos(depth, paletteOffset[i] / 127.0f));   // warmer as the heart slows
+    base[i] = twinkleFor(wave, depth) * shownLevel * cap;
+    const CRGB target = ledColor(pal, lightPos(depth, paletteOffset[i] / 127.0f));   // deeper as the heart slows
+    color[i][0] += (target.r - color[i][0]) * colorEase;
+    color[i][1] += (target.g - color[i][1]) * colorEase;
+    color[i][2] += (target.b - color[i][2]) * colorEase;
   }
   auto fill = [&](float breathSwell) {
     for (int i = 0; i < NUM_LEDS; i++) {
       const float a = base[i] * breathSwell;
-      leds[i] = CRGB(lroundf(color[i].r * a), lroundf(color[i].g * a), lroundf(color[i].b * a));
+      leds[i] = CRGB(lroundf(color[i][0] * a), lroundf(color[i][1] * a), lroundf(color[i][2] * a));
     }
   };
   // Power: the supply limit is worked out for the top of the breath and applied to the whole breath, so a tight
@@ -540,6 +599,8 @@ void loop() {
   }
   drainReadings();
   readSerialCommands();
+  applyPendingPalette();
+  keepAdvertising();
   const unsigned long now = millis();
   updateSeat(now);
   if (!isLive(now) && now - lastIdleRelay >= IDLE_RELAY_MS) { lastIdleRelay = now; relay(0, false); }
