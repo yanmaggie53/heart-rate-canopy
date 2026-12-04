@@ -128,8 +128,8 @@ button { font: inherit; text-transform: inherit; color: inherit; }
   window.addEventListener('resize', sizeCanvases);
 
   function draw(now) {
-    const breath = reduceMotion ? 0.7 : breathAt(now / 1000);
-    const swell = 0.7 + 0.3 * breath;      // swellFor in palette.h
+    const breath = reduceMotion ? 1 : breathAt(now / 1000);   // reduce motion: still, at the top of the breath
+    const swell = Math.pow(0.2 + 0.8 * breath, 2.2);   // swellFor in palette.h: shaped for the eye, trough looks 20% of the peak
     for (const p of patches) {
       const target = chosen === null ? 0.75 : p.name === chosen ? 1 : 0.4;
       p.shown += (target - p.shown) * 0.06;  // eases over about a second, like the canopy's own fade

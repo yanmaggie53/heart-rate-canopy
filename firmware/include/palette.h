@@ -98,9 +98,14 @@ inline float breathAt(float s) {
   return s < INHALE_S ? 0.5f - 0.5f * cosf(pi * s / INHALE_S) : 0.5f + 0.5f * cosf(pi * (s - INHALE_S) / EXHALE_S);
 }
 
-// Brightness factor for the breath: 0.7 with the breath out, 1.0 with it in (it was 0.5 and 0.9 until 2026-12-01, when the
-// author wanted the peak at full). The same depth at every level, so the cue stays easy to follow even at the calm end.
-inline float swellFor(float breath) { return 0.7f + 0.3f * breath; }
+// Brightness factor for the breath, shaped for the eye: the dimmest point of each breath looks about 0.2 as bright as the
+// peak (full), and the swell looks even over the whole in-breath and out-breath. The eye sees brightness roughly as a power
+// of 1/2.2 of the light, so the curve is eased in that space and raised to 2.2 for the LEDs: in linear light the trough is
+// about 0.03. Earlier, in linear light: 0.5 to 0.9 until 2026-12-01, 0.7 to 1.0 until the exhibition evening of 2026-12-04,
+// then 0.4 to 1.0 for an hour; on the hung string those looked like about 75% to 100% to the eye, with most of the visible
+// change in the middle of each phase, and a visitor said they saw little difference. A trough of 0.3 to the eye followed for
+// half an hour and the author still wanted it more obvious. The same ratio at every level.
+inline float swellFor(float breath) { return powf(0.2f + 0.8f * breath, 2.2f); }
 
 // A light's slow twinkle: wave (-1..1) is that light's own slow sine; depth is 0 at the dimmest, calmest end and 1 at full
 // brightness. The twinkle gets shallower as the canopy calms, so a calm canopy is a still one apart from the breath.
