@@ -4,6 +4,14 @@ A canopy with cushions inside. Fairy lights in the canopy change color with the 
 
 Live prototype: https://yanmaggie53.github.io/heart-rate-canopy/
 
+## Gallery label
+
+**Materials:** Fabric, handmade cushions, addressable LED fairy lights, optical heart rate armband, ESP32 microcontroller, custom software, and the sitter's own heartbeat.
+
+**Dimensions:** 132 × 37 × 37 in (11 × 3 × 3 ft), H × W × D. Height is hoop to floor; width and depth are the hoop's diameter, since the canopy hangs as a round column.
+
+**Commentary:** Heart Rate Canopy asks whether a space can help a body slow down. A visitor sits on the cushions inside the fabric canopy wearing a heart rate armband; the fairy lights overhead swell and fade at the pace of slow breathing, and as the sitter's heart rate falls from where it began, the light dims and deepens from orange toward ember, like a fire burning down. The piece treats the sitter's own heartbeat as its material, turning physiological data into a place to unwind in the middle of a busy life rather than a number to be watched.
+
 ## Try the prototype
 
 1. Start HeartCast on the iPhone and the watch, start the workout from the watch, and keep HeartCast open on the iPhone screen (or put on the Polar armband).
