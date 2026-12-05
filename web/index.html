@@ -189,6 +189,7 @@ select { background: rgba(255,255,255,0.06); color: var(--fg); border: 1px solid
   const startRate = () => state.relayStart ?? state.start ?? (state.opening.length ? mean(state.opening) : null);
   const levelT = (hr, start) => clamp01((hr - (start - calmDrop())) / (calmDrop() + riseBpm()));
   const levelFor = t => dimFloor() + (1 - dimFloor()) * clamp01(t);
+  const lightFor = level => Math.pow(clamp01(level), 2.2);   // mapping.h: the level is what the eye sees; the light sent is its 2.2 power
   function targetLevel() {
     if (state.smoothed == null) return null;
     let hr = state.smoothed;
@@ -217,7 +218,7 @@ select { background: rgba(255,255,255,0.06); color: var(--fg); border: 1px solid
     const el = $('swatches'); el.innerHTML = '';
     for (let i = 0; i < 40; i++) { const s = document.createElement('i'); s.style.background = css(paletteColor(paletteName(), i / 39)); el.appendChild(s); }
     const dim = $('dimScale'); dim.innerHTML = '';   // what the canopy does along the scale: color and brightness together
-    for (let i = 0; i < 40; i++) { const s = document.createElement('i'); s.style.background = css(paletteColor(paletteName(), lightPos(i / 39, 0)), Math.pow(levelFor(i / 39), 1 / 2.2)); dim.appendChild(s); }   // alpha as the lights draw it
+    for (let i = 0; i < 40; i++) { const s = document.createElement('i'); s.style.background = css(paletteColor(paletteName(), lightPos(i / 39, 0)), Math.pow(lightFor(levelFor(i / 39)), 1 / 2.2)); dim.appendChild(s); }   // alpha as the lights draw it
     $('dropV').textContent = calmDrop() + ' bpm below the start'; $('riseV').textContent = riseBpm() + ' bpm above';
     $('dimFloorV').textContent = $('dimFloor').value + '%';
     $('tickLo').textContent = '-' + calmDrop(); $('tickHi').textContent = '+' + riseBpm() + ' bpm';
@@ -426,7 +427,7 @@ select { background: rgba(255,255,255,0.06); color: var(--fg); border: 1px solid
     const name = paletteName();
     for (const l of lights) {
       // a is linear brightness, like an LED's duty; drawn over black in screen space it needs alpha a^(1/2.2) to look as bright
-      const a = Math.pow(swell * twinkleFor(Math.sin(now / 1000 * l.tw + l.ph), depth) * shownLevel, 1 / 2.2);
+      const a = Math.pow(swell * twinkleFor(Math.sin(now / 1000 * l.tw + l.ph), depth) * lightFor(shownLevel), 1 / 2.2);   // lightFor: the level is for the eye
       const c = paletteColor(name, lightPos(depth, l.off)), core = c.map(v => Math.round(v + (255 - v) * 0.35));   // warmer as the heart slows; a lighter core
       ctx.beginPath(); ctx.arc(l.x, l.y, l.r * 7, 0, Math.PI * 2); ctx.fillStyle = css(c, a * 0.12); ctx.fill();   // soft halo, as through fabric
       ctx.beginPath(); ctx.arc(l.x, l.y, l.r * 3, 0, Math.PI * 2); ctx.fillStyle = css(c, a * 0.35); ctx.fill();

@@ -95,7 +95,7 @@ void sweep(int fromBpm, int toBpm) {
     const float bpm = fromBpm + dir * (float)i / STEPS_PER_BPM;
     const float t = levelT(bpm, START_BPM), level = levelFor(t);
     auto fill = [&](float breathSwell) {
-      const float a = level * breathSwell * twinkleFor(0, t);
+      const float a = lightFor(level) * breathSwell * twinkleFor(0, t);   // the level is for the eye, as in canopy.cpp
       for (int j = 0; j < NUM_LEDS; j++) {
         const CRGB c = ledColor(PALETTES[CANOPY_PALETTE], lightPos(t, paletteOffset[j]));
         leds[j] = CRGB(lroundf(c.r * a), lroundf(c.g * a), lroundf(c.b * a));

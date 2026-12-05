@@ -90,9 +90,13 @@ constexpr int    SEAT_PIN     = -1;    // GPIO of a seat switch in the cushion, 
 const char*   TARGET_NAME = "COOSPO";  // only connect to a device whose name starts with this, so the canopy never
                                        // grabs a phone running HeartCast or a visitor's own sensor.
                                        // "" = first device with the Heart Rate Service; "Polar" = only Polars, etc.
-constexpr unsigned long STALE_MIN_MS = 6000;   // a reading counts as missing after STALE_GAPS of the sensor's usual
-constexpr unsigned long STALE_MAX_MS = 20000;  // gaps between readings, but never sooner than 6 s (the HW807 sends
-constexpr float         STALE_GAPS   = 4;      // every second) or later than 20 s (HeartCast sends every ~5 s)
+constexpr unsigned long STALE_MIN_MS = 20000;  // a reading counts as missing after STALE_GAPS of the sensor's usual
+constexpr unsigned long STALE_MAX_MS = 20000;  // gaps between readings, but never sooner than STALE_MIN_MS or later
+constexpr float         STALE_GAPS   = 4;      // than STALE_MAX_MS. Both 20 s since the exhibition evening of 2026-12-04:
+                                               // at 6 s (4 of the HW807's 1 s gaps) a loose band's pauses in skin contact
+                                               // started a new sitter every minute or two, so the start chased the current
+                                               // rate and the level never moved; now a sitter holds through pauses under
+                                               // 20 s, and leaving still ends the session, 20 s after the band goes quiet.
 constexpr unsigned long RECONNECT_GRACE_MS = 3000;  // while the armband's link is down, and this long after it's back,
                                                     // wait the full STALE_MAX_MS: a dropped link (reason 520) takes 5 to 7 s
                                                     // to recover and doesn't mean the sitter left (a removed HW807 stays
@@ -533,7 +537,7 @@ void drawFrame(unsigned long now) {
   colorReady = true;
   for (int i = 0; i < NUM_LEDS; i++) {
     const float wave = sinf(sec * (0.6f + twinkleSpeed[i] / 255.0f * 0.8f) + twinklePhase[i] / 255.0f * 2 * PI);
-    base[i] = twinkleFor(wave, depth) * shownLevel * cap;
+    base[i] = twinkleFor(wave, depth) * lightFor(shownLevel) * cap;   // the level is for the eye; the LEDs get its 2.2 power
     const CRGB target = ledColor(pal, lightPos(depth, paletteOffset[i] / 127.0f));   // deeper as the heart slows
     color[i][0] += (target.r - color[i][0]) * colorEase;
     color[i][1] += (target.g - color[i][1]) * colorEase;
@@ -541,7 +545,10 @@ void drawFrame(unsigned long now) {
   }
   auto fill = [&](float breathSwell) {
     for (int i = 0; i < NUM_LEDS; i++) {
-      const float a = base[i] * breathSwell;
+      float a = base[i] * breathSwell;
+      const float maxc = fmaxf(color[i][0], fmaxf(color[i][1], color[i][2]));
+      if (maxc > 0 && a * maxc < 1) a = 1 / maxc;   // never fully off: the brightest channel stays at 1 of 255 (at the
+                                                   // calmest level the bottom of a breath would otherwise round to black)
       leds[i] = CRGB(lroundf(color[i][0] * a), lroundf(color[i][1] * a), lroundf(color[i][2] * a));
     }
   };

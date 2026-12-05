@@ -45,6 +45,13 @@ inline float levelFor(float t) {
   return DIM_FLOOR + (1 - DIM_FLOOR) * clamp01(t);
 }
 
+// The light to send for a level. The level is what the eye should see (DIM_FLOOR = a glow that looks a fifth as bright
+// as full), but an LED's duty is linear light and the eye sees brightness as roughly its 1/2.2 power, so the light is
+// level^2.2. Added on the exhibition evening of 2026-12-04: sent as it was, the floor looked like half brightness and a
+// sitter's whole journey from their start to the dimmest went unnoticed under the breath. The web page draws the same
+// light with alpha light^(1/2.2), so there the level comes back out as it is.
+inline float lightFor(float level) { return powf(clamp01(level), 2.2f); }
+
 // The rate the level is mapped from: the smoothed reading, rounded to a step when STEPPED.
 inline float mappedBpm(float smoothedHr) {
   if (!STEPPED) return smoothedHr;
